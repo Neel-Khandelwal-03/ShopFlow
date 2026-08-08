@@ -1,0 +1,26 @@
+/**
+ * controllers/ — Route Handler Layer
+ *
+ * Controllers are the thin layer between HTTP and business logic.
+ *
+ * Responsibilities:
+ *  - Extract data from req (body, params, query, user)
+ *  - Call the appropriate service method
+ *  - Format and send the HTTP response
+ *
+ * Controllers must NOT contain:
+ *  - Business logic (belongs in services/)
+ *  - SQL queries (belongs in repositories/)
+ *  - Direct database calls
+ *
+ * Pattern used:
+ *   router → controller → service → repository → PostgreSQL
+ */
+
+// This directory will contain controllers added in Checkpoints 3–7:
+// auth.controller.js
+// products.controller.js
+// inventory.controller.js
+// cart.controller.js
+// orders.controller.js
+// admin.controller.js

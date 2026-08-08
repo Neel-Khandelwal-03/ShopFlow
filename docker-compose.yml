@@ -1,0 +1,90 @@
+# docker-compose.yml
+# 
+# Checkpoint 13: This file will be fully built out with Dockerfiles.
+# For now it documents the intended service structure.
+#
+# Run with: docker compose up
+
+version: '3.9'
+
+services:
+  # ──────────────────────────────────────────────
+  # PostgreSQL Database
+  # ──────────────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: shopflow_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-shopflow_db}
+      POSTGRES_USER: ${DB_USER:-shopflow_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-shopflow_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-shopflow_user} -d ${DB_NAME:-shopflow_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────────────
+  # Redis Cache + BullMQ Broker
+  # ──────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: shopflow_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --save 60 1 --loglevel warning
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────────────
+  # Backend API (Checkpoint 13)
+  # ──────────────────────────────────────────────
+  # backend:
+  #   build:
+  #     context: ./server
+  #     dockerfile: Dockerfile
+  #   container_name: shopflow_backend
+  #   restart: unless-stopped
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     redis:
+  #       condition: service_healthy
+  #   env_file:
+  #     - ./server/.env
+  #   environment:
+  #     DB_HOST: postgres
+  #     REDIS_HOST: redis
+  #   ports:
+  #     - "5000:5000"
+
+  # ──────────────────────────────────────────────
+  # Frontend (Checkpoint 13)
+  # ──────────────────────────────────────────────
+  # frontend:
+  #   build:
+  #     context: ./client
+  #     dockerfile: Dockerfile
+  #   container_name: shopflow_frontend
+  #   restart: unless-stopped
+  #   depends_on:
+  #     - backend
+  #   environment:
+  #     NEXT_PUBLIC_API_URL: http://localhost:5000/api
+  #   ports:
+  #     - "3000:3000"
+
+volumes:
+  postgres_data:
+  redis_data:

@@ -1,0 +1,15 @@
+# jobs/ and workers/ — BullMQ Async Processing
+
+## Checkpoint 11
+
+jobs/ — Queue producers: code that adds jobs to queues
+workers/ — Queue consumers: code that processes jobs
+
+## Why async?
+Order creation is synchronous: transaction commits, response returns.
+Post-order work (emails, notifications, audit logs) is async:
+jobs are enqueued and processed separately, keeping API response fast.
+
+RULE: Never enqueue a job before the DB transaction commits.
+If you enqueue first and then the transaction rolls back, you'll
+process an event for an order that doesn't exist.

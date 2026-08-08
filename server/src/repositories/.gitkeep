@@ -1,0 +1,20 @@
+# repositories layer — Database Access Layer
+
+Repositories are the ONLY layer that talks to PostgreSQL.
+
+## Responsibilities
+- Execute parameterized SQL queries
+- Return plain JavaScript objects
+- Never contain business logic
+- Never know about HTTP
+
+## Why parameterized queries?
+`pool.query('SELECT * FROM users WHERE id = $1', [userId])`
+
+The pg driver sends the SQL and data separately to PostgreSQL.
+PostgreSQL's query planner processes the SQL structure first,
+then substitutes the data. User input is NEVER parsed as SQL code.
+This completely prevents SQL injection.
+
+## Layer pattern
+router → controller → service → **repository** → PostgreSQL

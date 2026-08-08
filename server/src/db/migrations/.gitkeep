@@ -1,0 +1,19 @@
+# db/migrations/ — SQL Migration Files
+
+## Why migrations?
+Migrations are versioned SQL files that track every database schema change.
+
+Benefits:
+- The schema is in version control alongside the code
+- Every developer gets the exact same database structure
+- Deployments can run migrations automatically
+- Changes are reversible (up/down migrations)
+
+## Naming convention
+001_create_users.sql
+002_create_products.sql
+003_create_inventory.sql
+...
+
+## Checkpoint 2
+All migration files are created in Checkpoint 2.

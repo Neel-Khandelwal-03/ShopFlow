@@ -1,0 +1,12 @@
+# validators/ — Request Validation
+
+Input validation happens here using express-validator.
+
+## Why validate at the route level?
+- Reject bad requests before they hit business logic or the database
+- Provide clear, specific error messages to API consumers
+- Prevent invalid data from ever reaching the DB
+
+## Pattern
+Every POST/PATCH route has a corresponding validator that runs
+before the controller, using express-validator middleware chains.

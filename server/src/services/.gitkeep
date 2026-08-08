@@ -1,0 +1,12 @@
+# services layer — Business Logic
+
+Services contain all business logic for ShopFlow.
+
+## Responsibilities
+- Validate business rules (e.g., can this order transition to SHIPPED?)
+- Coordinate between multiple repositories
+- Manage database transactions
+- Call external services
+
+## Layer pattern
+router → controller → **service** → repository → PostgreSQL

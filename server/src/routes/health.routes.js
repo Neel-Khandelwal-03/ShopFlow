@@ -7,19 +7,26 @@
  *  - Monitoring systems to detect outages
  *  - CI/CD pipelines to verify a deployment succeeded
  *
- * GET /api/health — basic liveness check (is the server responding?)
+ * GET /api/health          — basic liveness check (is the server responding?)
  * GET /api/health/detailed — checks all dependencies (DB, Redis)
  *
- * Checkpoint 1: Only the basic check is active. Detailed check is stubbed
- * and will be connected in later checkpoints once DB/Redis are set up.
+ * Checkpoint 2: DB check is now live. Redis check added in Checkpoint 10.
  */
 
 'use strict';
 
 const express = require('express');
 const router = express.Router();
-
 const os = require('os');
+
+// DB module is required lazily — routes file loads before the pool is
+// created at server startup, but query() calls happen at request time (after pool is ready).
+let db;
+try {
+  db = require('../db');
+} catch (_) {
+  db = null;
+}
 
 // ──────────────────────────────────────────────
 // GET /api/health
@@ -49,6 +56,20 @@ router.get('/', (req, res) => {
 router.get('/detailed', async (req, res) => {
   const startTime = Date.now();
 
+  // ── Database ping ──────────────────────────────────────────────
+  let dbStatus;
+  if (db) {
+    try {
+      const dbStart = Date.now();
+      await db.query('SELECT 1');
+      dbStatus = { status: 'healthy', responseTimeMs: Date.now() - dbStart };
+    } catch (err) {
+      dbStatus = { status: 'unhealthy', message: err.message };
+    }
+  } else {
+    dbStatus = { status: 'not_configured', message: 'DB module not loaded' };
+  }
+
   const health = {
     status: 'healthy',
     service: 'ShopFlow API',
@@ -67,8 +88,7 @@ router.get('/detailed', async (req, res) => {
       cpuCount: os.cpus().length,
     },
     dependencies: {
-      // These will be implemented in Checkpoint 2 (PostgreSQL) and Checkpoint 10 (Redis)
-      database: { status: 'not_configured', message: 'PostgreSQL — configured in Checkpoint 2' },
+      database: dbStatus,
       redis: { status: 'not_configured', message: 'Redis — configured in Checkpoint 10' },
     },
     responseTimeMs: 0,
@@ -76,7 +96,7 @@ router.get('/detailed', async (req, res) => {
 
   health.responseTimeMs = Date.now() - startTime;
 
-  // Determine overall health status
+  // Overall health: degraded only if something is *unhealthy* (not just not_configured)
   const allHealthy = Object.values(health.dependencies).every(
     (dep) => dep.status === 'healthy' || dep.status === 'not_configured'
   );

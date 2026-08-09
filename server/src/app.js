@@ -23,9 +23,10 @@ const { globalErrorHandler, notFoundHandler } = require('./middleware/errorHandl
 const { globalRateLimiter } = require('./middleware/rateLimiter');
 
 // Route imports
-const healthRouter    = require('./routes/health.routes');
-const authRouter      = require('./routes/auth.routes');
-const productsRouter  = require('./routes/product.routes');
+const healthRouter     = require('./routes/health.routes');
+const authRouter       = require('./routes/auth.routes');
+const productsRouter   = require('./routes/product.routes');
+const inventoryRouter  = require('./routes/inventory.routes');
 
 const app = express();
 
@@ -100,12 +101,12 @@ app.use(globalRateLimiter);
 // API Routes
 // ──────────────────────────────────────────────
 
-app.use('/api/health',   healthRouter);
-app.use('/api/auth',     authRouter);
-app.use('/api/products', productsRouter);
+app.use('/api/health',     healthRouter);
+app.use('/api/auth',       authRouter);
+app.use('/api/products',   productsRouter);
+app.use('/api/inventory',  inventoryRouter);
 
 // Additional route groups — mounted in later checkpoints:
-// app.use('/api/inventory', inventoryRouter);  // Checkpoint 5
 // app.use('/api/cart',      cartRouter);       // Checkpoint 6
 // app.use('/api/orders',    ordersRouter);     // Checkpoint 7
 // app.use('/api/admin',     adminRouter);      // Checkpoint 8

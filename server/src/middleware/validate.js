@@ -83,6 +83,24 @@ const schemas = {
   }).min(1).messages({
     'object.min': 'At least one field must be provided for update',
   }),
+
+  // ── Inventory schemas (Checkpoint 5) ──────────────────────────────────────
+
+  adjustStock: Joi.object({
+    // delta must be a non-zero integer — positive adds stock, negative removes it
+    delta: Joi.number().integer().not(0).required()
+      .messages({
+        'number.base':    'delta must be an integer',
+        'any.invalid':    'delta cannot be zero',
+        'number.integer': 'delta must be a whole number',
+        'any.required':   'delta is required',
+      }),
+    reason: Joi.string().trim().min(3).max(500).required()
+      .messages({ 'string.min': 'reason must be at least 3 characters' }),
+    adjustmentType: Joi.string()
+      .valid('MANUAL_ADD', 'MANUAL_REMOVE', 'INITIAL_STOCK')
+      .optional(),
+  }),
 };
 
 // ──────────────────────────────────────────────

@@ -101,6 +101,31 @@ const schemas = {
       .valid('MANUAL_ADD', 'MANUAL_REMOVE', 'INITIAL_STOCK')
       .optional(),
   }),
+
+  // ── Cart schemas (Checkpoint 6) ────────────────────────────────────────────
+
+  addCartItem: Joi.object({
+    productId: Joi.string().uuid().required()
+      .messages({ 'string.uuid': 'productId must be a valid UUID' }),
+    // quantity must be 1-999 per add operation.
+    // We don't allow 0 here — to remove, use the DELETE endpoint.
+    quantity: Joi.number().integer().min(1).max(999).required()
+      .messages({
+        'number.min':     'quantity must be at least 1',
+        'number.max':     'quantity cannot exceed 999 per request',
+        'number.integer': 'quantity must be a whole number',
+      }),
+  }),
+
+  updateCartItem: Joi.object({
+    // Allows 0 to trigger implicit removal (mirrors PUT semantics)
+    quantity: Joi.number().integer().min(0).max(999).required()
+      .messages({
+        'number.min':     'quantity cannot be negative',
+        'number.max':     'quantity cannot exceed 999',
+        'number.integer': 'quantity must be a whole number',
+      }),
+  }),
 };
 
 // ──────────────────────────────────────────────

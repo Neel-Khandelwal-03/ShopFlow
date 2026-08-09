@@ -27,6 +27,18 @@ const request = require('supertest');
 // This is THE reason we separate app.js from server.js.
 const app = require('../src/app');
 
+// Close the pg pool after all tests so Jest exits cleanly.
+// The health route lazily requires the db module, which keeps the
+// pool's idle connection timer alive. Without this, Jest hangs for ~30s.
+afterAll(async () => {
+  try {
+    const db = require('../src/db');
+    await db.end();
+  } catch (_) {
+    // Pool may not have been initialized if DB was unavailable — that's fine
+  }
+});
+
 describe('GET /api/health', () => {
   it('should return 200 with healthy status', async () => {
     const response = await request(app).get('/api/health');

@@ -56,6 +56,33 @@ const schemas = {
     // Note: we don't validate password complexity on login — just that it's present.
     // Telling an attacker "wrong format" on login leaks information.
   }),
+
+  // ── Product schemas (Checkpoint 4) ────────────────────────────────────────
+
+  createProduct: Joi.object({
+    name:         Joi.string().trim().min(2).max(255).required(),
+    description:  Joi.string().trim().max(5000).allow('', null).optional(),
+    price:        Joi.number().positive().precision(2).max(999999.99).required()
+                    .messages({ 'number.positive': 'Price must be a positive number' }),
+    category:     Joi.string().trim().min(1).max(100).required(),
+    imageUrl:     Joi.string().uri().max(2048).allow('', null).optional()
+                    .messages({ 'string.uri': 'imageUrl must be a valid URL' }),
+    initialStock: Joi.number().integer().min(0).max(1000000).default(0).optional()
+                    .messages({ 'number.min': 'Initial stock cannot be negative' }),
+  }),
+
+  // PATCH: every field is optional, but at least one must be present.
+  // The service enforces the "at least one" check.
+  updateProduct: Joi.object({
+    name:         Joi.string().trim().min(2).max(255).optional(),
+    description:  Joi.string().trim().max(5000).allow('', null).optional(),
+    price:        Joi.number().positive().precision(2).max(999999.99).optional(),
+    category:     Joi.string().trim().min(1).max(100).optional(),
+    imageUrl:     Joi.string().uri().max(2048).allow('', null).optional(),
+    isActive:     Joi.boolean().optional(),
+  }).min(1).messages({
+    'object.min': 'At least one field must be provided for update',
+  }),
 };
 
 // ──────────────────────────────────────────────

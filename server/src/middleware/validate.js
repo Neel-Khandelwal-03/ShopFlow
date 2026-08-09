@@ -1,0 +1,94 @@
+/**
+ * middleware/validate.js — Request Validation Middleware
+ *
+ * Uses Joi for schema-based input validation.
+ * Runs BEFORE controllers so invalid data never reaches business logic.
+ *
+ * Two layers of validation exist in this system:
+ *   1. Database constraints (CHECK, UNIQUE, NOT NULL) — the last line of defense
+ *   2. This middleware — user-friendly error messages, runs first
+ *
+ * Joi is chosen over express-validator because:
+ *   - Schema is declared as a plain JS object (easier to read and test)
+ *   - Built-in coercion (converts "  Hello  " → "Hello" via .trim())
+ *   - stripUnknown removes extra fields the client shouldn't be sending
+ *   - abortEarly: false collects ALL validation errors in one pass
+ */
+
+'use strict';
+
+const Joi = require('joi');
+const { AppError } = require('./errorHandler');
+
+// ──────────────────────────────────────────────
+// Reusable field schemas
+// ──────────────────────────────────────────────
+
+// Password rules enforce a minimum security bar.
+// We check for uppercase, lowercase, and digit without being overly complex.
+// The application does NOT check against breach databases (that's a Checkpoint 12 concern).
+const passwordField = Joi.string()
+  .min(8)
+  .max(128) // Prevent DoS via enormous bcrypt input
+  .pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/)
+  .messages({
+    'string.pattern.base': 'Password must contain at least one uppercase letter, one lowercase letter, and one number',
+    'string.min':          'Password must be at least 8 characters',
+    'string.max':          'Password must not exceed 128 characters',
+  });
+
+// ──────────────────────────────────────────────
+// Validation schemas (one per request type)
+// ──────────────────────────────────────────────
+
+const schemas = {
+  register: Joi.object({
+    name:     Joi.string().trim().min(2).max(100).required()
+                .messages({ 'string.min': 'Name must be at least 2 characters' }),
+    email:    Joi.string().email().lowercase().trim().max(255).required()
+                .messages({ 'string.email': 'Please provide a valid email address' }),
+    password: passwordField.required(),
+  }),
+
+  login: Joi.object({
+    email:    Joi.string().email().lowercase().trim().required(),
+    password: Joi.string().required(),
+    // Note: we don't validate password complexity on login — just that it's present.
+    // Telling an attacker "wrong format" on login leaks information.
+  }),
+};
+
+// ──────────────────────────────────────────────
+// Middleware factory
+// ──────────────────────────────────────────────
+
+/**
+ * validate(schemaName)
+ * Returns an Express middleware that validates req.body against the named schema.
+ * On success: replaces req.body with sanitized (trimmed, lowercased) values.
+ * On failure: passes a 400 AppError with all validation messages.
+ */
+function validate(schemaName) {
+  const schema = schemas[schemaName];
+  if (!schema) {
+    throw new Error(`[validate] Unknown schema: "${schemaName}". Add it to middleware/validate.js`);
+  }
+
+  return (req, res, next) => {
+    const { error, value } = schema.validate(req.body, {
+      abortEarly:    false, // Collect all errors, not just the first
+      stripUnknown:  true,  // Remove fields not in the schema (prevents mass assignment)
+      convert:       true,  // Apply coercions (trim, lowercase) defined in schema
+    });
+
+    if (error) {
+      const messages = error.details.map((d) => d.message).join('; ');
+      return next(new AppError(messages, 400, 'VALIDATION_ERROR'));
+    }
+
+    req.body = value; // Replace raw body with sanitized version
+    next();
+  };
+}
+
+module.exports = { validate };

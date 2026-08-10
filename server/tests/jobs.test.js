@@ -42,9 +42,11 @@ afterAll(async () => {
   if (testProductId) {
     await db.query('DELETE FROM products WHERE id = $1', [testProductId]);
   }
-  await queues.emailQueue.close();
-  await queues.orderQueue.close();
-  await queues.inventoryAlertQueue.close();
+  await Promise.allSettled([
+    queues.emailQueue.close(),
+    queues.orderQueue.close(),
+    queues.inventoryAlertQueue.close(),
+  ]);
   await db.end();
 });
 
@@ -60,6 +62,9 @@ describe('Asynchronous Job Queue Integration', () => {
   });
 
   it('should dispatch order confirmation and post-processing jobs on checkout', async () => {
+    // Clear cart before test
+    await request(app).delete('/api/cart').set('Authorization', `Bearer ${userToken}`);
+
     // Add item to cart
     await request(app).post('/api/cart/items')
       .set('Authorization', `Bearer ${userToken}`)

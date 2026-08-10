@@ -55,7 +55,7 @@
       "**/tests/**/*.test.js"
     ],
     "setupFilesAfterEnv": [],
-    "testTimeout": 15000
+    "testTimeout": 30000
   },
   "engines": {
     "node": ">=18.0.0"

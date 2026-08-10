@@ -61,4 +61,25 @@ const authRateLimiter = rateLimit({
   },
 });
 
-module.exports = { globalRateLimiter, authRateLimiter };
+// ──────────────────────────────────────────────
+// Write limiter — limit sensitive state mutations
+// ──────────────────────────────────────────────
+
+const writeRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: parseInt(process.env.WRITE_RATE_LIMIT_MAX) || 30, // Max 30 writes per 15 min
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: {
+      code: 'TOO_MANY_WRITE_REQUESTS',
+      message: 'Write request limit exceeded. Please try again later.',
+    },
+  },
+  handler: (req, res, next, options) => {
+    res.status(429).json(options.message);
+  },
+});
+
+module.exports = { globalRateLimiter, authRateLimiter, writeRateLimiter };

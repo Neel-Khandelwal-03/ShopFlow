@@ -18,6 +18,40 @@ const winston = require('winston');
 
 const { combine, timestamp, json, colorize, printf, errors } = winston.format;
 
+const SENSITIVE_KEYS = new Set([
+  'password', 'password_hash', 'passwordHash', 'token',
+  'accessToken', 'refreshToken', 'authorization', 'secret',
+  'creditCard', 'cvv', 'ssn',
+]);
+
+function redactSensitiveData(obj) {
+  if (!obj || typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) return obj.map(redactSensitiveData);
+
+  const redacted = {};
+
+  // Copy symbol properties used by Winston logform (e.g. Symbol.for('level'), Symbol.for('message'))
+  const symbols = Object.getOwnPropertySymbols(obj);
+  for (const sym of symbols) {
+    redacted[sym] = obj[sym];
+  }
+
+  for (const [key, val] of Object.entries(obj)) {
+    if (SENSITIVE_KEYS.has(key.toLowerCase()) || SENSITIVE_KEYS.has(key)) {
+      redacted[key] = '[REDACTED]';
+    } else if (typeof val === 'object' && val !== null && !(val instanceof Error)) {
+      redacted[key] = redactSensitiveData(val);
+    } else {
+      redacted[key] = val;
+    }
+  }
+  return redacted;
+}
+
+const redactFormat = winston.format((info) => {
+  return redactSensitiveData(info);
+})();
+
 // ──────────────────────────────────────────────
 // Custom format for development (human-readable)
 // ──────────────────────────────────────────────
@@ -26,6 +60,7 @@ const devFormat = combine(
   colorize({ all: true }),
   timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
   errors({ stack: true }),
+  redactFormat,
   printf(({ timestamp, level, message, stack, ...meta }) => {
     let log = `${timestamp} [${level}]: ${message}`;
     if (Object.keys(meta).length) {
@@ -45,6 +80,7 @@ const devFormat = combine(
 const prodFormat = combine(
   timestamp(),
   errors({ stack: true }),
+  redactFormat,
   json()
 );
 
@@ -81,3 +117,4 @@ const morganStream = {
 
 module.exports = logger;
 module.exports.morganStream = morganStream;
+module.exports.redactSensitiveData = redactSensitiveData;

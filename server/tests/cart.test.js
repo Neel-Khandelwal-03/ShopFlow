@@ -63,12 +63,19 @@ beforeAll(async () => {
     .set('Authorization', `Bearer ${adminToken}`)
     .send({ name: `Cart Test P2 ${Date.now()}`, price: 10.50, category: 'Test', initialStock: 5 });
   testProduct2Id = p2.body.data.product.id;
+
+  // Clear all cart items at the start of this test suite for isolation
+  await db.query('DELETE FROM cart_items');
 });
 
 afterAll(async () => {
-  // Clean up test products (cascades to inventory)
-  if (testProductId)  await db.query('DELETE FROM products WHERE id = $1', [testProductId]);
-  if (testProduct2Id) await db.query('DELETE FROM products WHERE id = $1', [testProduct2Id]);
+  // Clean up test products (delete dependent cart_items and order_items first due to RESTRICT)
+  if (testProductId || testProduct2Id) {
+    const ids = [testProductId, testProduct2Id].filter(Boolean);
+    await db.query('DELETE FROM cart_items WHERE product_id = ANY($1::uuid[])', [ids]);
+    await db.query('DELETE FROM order_items WHERE product_id = ANY($1::uuid[])', [ids]);
+    await db.query('DELETE FROM products WHERE id = ANY($1::uuid[])', [ids]);
+  }
   await db.end();
 });
 

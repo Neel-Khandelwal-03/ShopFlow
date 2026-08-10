@@ -76,24 +76,35 @@ beforeAll(async () => {
     .send({ name: `Scarce ${Date.now()}`, price: 99.99, category: 'Test', initialStock: 1 });
   scarceProductId = p2.body.data.product.id;
   createdProductIds.push(scarceProductId);
+
+  // Clear any leftover cart items from other test suites
+  await db.query('DELETE FROM cart_items');
 });
 
 afterAll(async () => {
-  // Clean up orders (cascades to order_items)
-  if (createdOrderIds.length > 0) {
-    // First restore reserved inventory so we can delete products cleanly
-    // Set reserved_quantity to 0 for test products
+  if (createdProductIds.length > 0) {
     await db.query(
       'UPDATE inventory SET reserved_quantity = 0 WHERE product_id = ANY($1::uuid[])',
       [createdProductIds]
     );
     await db.query(
-      'DELETE FROM orders WHERE id = ANY($1::uuid[])',
-      [createdOrderIds]
+      'DELETE FROM cart_items WHERE product_id = ANY($1::uuid[])',
+      [createdProductIds]
     );
-  }
-  if (createdProductIds.length > 0) {
-    await db.query('DELETE FROM products WHERE id = ANY($1::uuid[])', [createdProductIds]);
+    await db.query(
+      'DELETE FROM order_items WHERE product_id = ANY($1::uuid[])',
+      [createdProductIds]
+    );
+    if (createdOrderIds.length > 0) {
+      await db.query(
+        'DELETE FROM orders WHERE id = ANY($1::uuid[])',
+        [createdOrderIds]
+      );
+    }
+    await db.query(
+      'DELETE FROM products WHERE id = ANY($1::uuid[])',
+      [createdProductIds]
+    );
   }
   await db.end();
 });

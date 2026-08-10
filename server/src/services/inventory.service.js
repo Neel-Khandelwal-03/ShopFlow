@@ -28,9 +28,10 @@
 
 'use strict';
 
-const db          = require('../db');
-const { AppError } = require('../middleware/errorHandler');
-const logger      = require('../utils/logger');
+const db           = require('../db');
+const cacheService = require('./cache.service');
+const { AppError }  = require('../middleware/errorHandler');
+const logger       = require('../utils/logger');
 
 // Default low-stock threshold (can be overridden per-request)
 const DEFAULT_LOW_STOCK_THRESHOLD = 10;
@@ -149,6 +150,8 @@ async function adjustStock({ productId, delta, reason, adjustedBy, adjustmentTyp
       stockAfter,
       adjustedBy,
     });
+
+    await cacheService.invalidateProductCache(productId);
 
     return {
       productId,

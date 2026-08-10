@@ -115,7 +115,14 @@ async function refreshToken(req, res, next) {
 async function logout(req, res, next) {
   try {
     const rawRefreshToken = req.cookies[COOKIE_NAME];
-    await authService.logout(rawRefreshToken);
+
+    let accessToken = null;
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      accessToken = authHeader.slice(7);
+    }
+
+    await authService.logout(rawRefreshToken, accessToken);
 
     // Clear the cookie on the client
     res.clearCookie(COOKIE_NAME, { path: '/api/auth' });

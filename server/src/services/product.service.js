@@ -22,7 +22,9 @@
 
 'use strict';
 
+const crypto       = require('crypto');
 const db          = require('../db');
+const cacheService = require('./cache.service');
 const { AppError } = require('../middleware/errorHandler');
 const logger      = require('../utils/logger');
 
@@ -60,16 +62,28 @@ const DEFAULT_SORT = SORT_MAP.newest;
  *
  * Both use the SAME WHERE clause for consistency.
  */
-async function listProducts({
-  page     = 1,
-  limit    = 20,
-  search   = null,
-  category = null,
-  minPrice = null,
-  maxPrice = null,
-  inStock  = false,
-  sortBy   = 'newest',
-} = {}) {
+async function listProducts(options = {}) {
+  const {
+    page     = 1,
+    limit    = 20,
+    search   = null,
+    category = null,
+    minPrice = null,
+    maxPrice = null,
+    inStock  = false,
+    sortBy   = 'newest',
+  } = options;
+
+  // Build deterministic cache key from parameters
+  const cacheKeyStr = JSON.stringify({ page, limit, search, category, minPrice, maxPrice, inStock, sortBy });
+  const hash        = crypto.createHash('md5').update(cacheKeyStr).digest('hex');
+  const cacheKey    = `shopflow:product:list:${hash}`;
+
+  const cached = await cacheService.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
   // Sanitize pagination inputs
   const safePage  = Math.max(1, parseInt(page)  || 1);
   const safeLimit = Math.min(100, Math.max(1, parseInt(limit) || 20));
@@ -163,7 +177,7 @@ async function listProducts({
   const total      = parseInt(countResult.rows[0].total);
   const totalPages = Math.ceil(total / safeLimit);
 
-  return {
+  const result = {
     products: dataResult.rows.map(formatProduct),
     pagination: {
       page:       safePage,
@@ -174,6 +188,10 @@ async function listProducts({
       hasPrev:    safePage > 1,
     },
   };
+
+  await cacheService.set(cacheKey, result, cacheService.TTL.PRODUCT_LIST);
+
+  return result;
 }
 
 // ──────────────────────────────────────────────
@@ -181,6 +199,12 @@ async function listProducts({
 // ──────────────────────────────────────────────
 
 async function getProductById(id) {
+  const cacheKey = `shopflow:product:detail:${id}`;
+  const cached   = await cacheService.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
   const { rows: [product] } = await db.query(
     `SELECT
        p.id,
@@ -209,27 +233,18 @@ async function getProductById(id) {
     throw new AppError('Product not found', 404, 'PRODUCT_NOT_FOUND');
   }
 
-  // Active check: 404 for regular users, show full data for admin via is_active field
-  // We return it and let the caller decide — the route shows inactive to admin only
-  return formatProduct(product);
+  const formatted = formatProduct(product);
+  await cacheService.set(cacheKey, formatted, cacheService.TTL.PRODUCT_DETAIL);
+
+  return formatted;
 }
 
 // ──────────────────────────────────────────────
 // createProduct
 // ──────────────────────────────────────────────
 
-/**
- * createProduct({ name, description, price, category, imageUrl, initialStock })
- *
- * Wrapped in a transaction because we must insert TWO rows atomically:
- *   1. products row
- *   2. inventory row
- *
- * If the inventory insert fails (constraint violation, etc.) the product
- * insert is rolled back — no orphaned product without inventory.
- */
 async function createProduct({ name, description, price, category, imageUrl, initialStock = 0 }) {
-  return db.withTransaction(async (client) => {
+  const result = await db.withTransaction(async (client) => {
     const { rows: [product] } = await client.query(
       `INSERT INTO products (name, description, price, category, image_url)
        VALUES ($1, $2, $3, $4, $5)
@@ -252,22 +267,15 @@ async function createProduct({ name, description, price, category, imageUrl, ini
       inStock:           initialStock > 0,
     };
   });
+
+  await cacheService.invalidateProductCache(result.id);
+  return result;
 }
 
 // ──────────────────────────────────────────────
 // updateProduct
 // ──────────────────────────────────────────────
 
-/**
- * updateProduct(id, updates)
- *
- * PATCH semantics: only the provided fields are updated.
- * Build the SET clause dynamically — same principle as WHERE clause building.
- *
- * Why not just UPDATE with all fields?
- *   If the client only sends { price: 29.99 }, we don't want to overwrite
- *   name, description, category with null or old cached values.
- */
 async function updateProduct(id, updates) {
   // Verify product exists first
   const { rows: [existing] } = await db.query(
@@ -279,11 +287,9 @@ async function updateProduct(id, updates) {
   }
 
   // Build SET clause from only the provided fields
-  const ALLOWED_FIELDS = ['name', 'description', 'price', 'category', 'image_url', 'is_active'];
   const setClauses = [];
   const params     = [];
 
-  // Map camelCase to snake_case column names
   const fieldMap = {
     name:        'name',
     description: 'description',
@@ -315,23 +321,16 @@ async function updateProduct(id, updates) {
 
   logger.info('Product updated', { productId: id, fields: Object.keys(updates) });
 
-  return formatProduct(updated);
+  const formatted = formatProduct(updated);
+  await cacheService.invalidateProductCache(id);
+
+  return formatted;
 }
 
 // ──────────────────────────────────────────────
 // deleteProduct (soft delete)
 // ──────────────────────────────────────────────
 
-/**
- * deleteProduct(id)
- *
- * Sets is_active = false instead of deleting the row.
- * Why soft delete?
- *   - Order history references product ids via order_items.
- *   - A hard DELETE would cascade or orphan order history.
- *   - Soft delete preserves data integrity while hiding the product from the catalog.
- *   - Can be undone (product can be re-activated by an admin via PATCH).
- */
 async function deleteProduct(id) {
   const { rows: [product] } = await db.query(
     `UPDATE products
@@ -346,6 +345,8 @@ async function deleteProduct(id) {
   }
 
   logger.info('Product soft-deleted', { productId: id, name: product.name });
+  await cacheService.invalidateProductCache(id);
+
   return { id: product.id, name: product.name };
 }
 
@@ -354,13 +355,23 @@ async function deleteProduct(id) {
 // ──────────────────────────────────────────────
 
 async function getCategories() {
+  const cacheKey = 'shopflow:product:categories';
+  const cached   = await cacheService.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
   const { rows } = await db.query(
     `SELECT   DISTINCT category
      FROM     products
      WHERE    is_active = TRUE
      ORDER BY category ASC`
   );
-  return rows.map((r) => r.category);
+  const categories = rows.map((r) => r.category);
+
+  await cacheService.set(cacheKey, categories, cacheService.TTL.PRODUCT_CATEGORIES);
+
+  return categories;
 }
 
 // ──────────────────────────────────────────────

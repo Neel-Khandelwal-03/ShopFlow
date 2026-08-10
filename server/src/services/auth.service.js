@@ -194,7 +194,13 @@ async function refresh(rawRefreshToken) {
 // logout
 // ──────────────────────────────────────────────
 
-async function logout(rawRefreshToken) {
+async function logout(rawRefreshToken, accessToken = null) {
+  const cacheService = require('./cache.service');
+
+  if (accessToken) {
+    await cacheService.revokeToken(accessToken, cacheService.TTL.ACCESS_TOKEN);
+  }
+
   if (!rawRefreshToken) return; // Already logged out — idempotent
 
   const tokenHash = tokens.hashRefreshToken(rawRefreshToken);
@@ -203,7 +209,6 @@ async function logout(rawRefreshToken) {
     'UPDATE refresh_tokens SET revoked_at = NOW() WHERE token_hash = $1 AND revoked_at IS NULL',
     [tokenHash]
   );
-  // We don't error if the token wasn't found or already revoked — logout is idempotent
 }
 
 // ──────────────────────────────────────────────

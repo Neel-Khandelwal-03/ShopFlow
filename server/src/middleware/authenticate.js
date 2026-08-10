@@ -51,13 +51,17 @@ async function authenticate(req, res, next) {
     try {
       payload = verifyAccessToken(token);
     } catch (jwtErr) {
-      // Distinguish expired vs. malformed — different UX implications:
-      // Expired → client should silently refresh → retry original request
-      // Malformed → client has a bug or is attacker → hard error
       if (jwtErr.name === 'TokenExpiredError') {
         throw new AppError('Access token has expired', 401, 'TOKEN_EXPIRED');
       }
       throw new AppError('Invalid access token', 401, 'INVALID_ACCESS_TOKEN');
+    }
+
+    // Check if access token has been explicitly revoked via logout/security event
+    const cacheService = require('../services/cache.service');
+    const isRevoked    = await cacheService.isTokenRevoked(token);
+    if (isRevoked) {
+      throw new AppError('Access token has been revoked', 401, 'TOKEN_REVOKED');
     }
 
     // Attach decoded identity to the request object

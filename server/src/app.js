@@ -28,6 +28,7 @@ const authRouter       = require('./routes/auth.routes');
 const productsRouter   = require('./routes/product.routes');
 const inventoryRouter  = require('./routes/inventory.routes');
 const cartRouter       = require('./routes/cart.routes');
+const ordersRouter     = require('./routes/order.routes');
 
 const app = express();
 
@@ -107,9 +108,9 @@ app.use('/api/auth',       authRouter);
 app.use('/api/products',   productsRouter);
 app.use('/api/inventory',  inventoryRouter);
 app.use('/api/cart',       cartRouter);
+app.use('/api/orders',     ordersRouter);
 
 // Additional route groups — mounted in later checkpoints:
-// app.use('/api/orders',    ordersRouter);     // Checkpoint 7
 // app.use('/api/admin',     adminRouter);      // Checkpoint 8
 
 // ──────────────────────────────────────────────

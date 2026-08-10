@@ -126,6 +126,19 @@ const schemas = {
         'number.integer': 'quantity must be a whole number',
       }),
   }),
+
+  // ── Order schemas (Checkpoint 7) ───────────────────────────────────────────
+
+  // Admin-only: advance order status through the lifecycle
+  updateOrderStatus: Joi.object({
+    status: Joi.string()
+      .valid('CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED')
+      .required()
+      .messages({
+        'any.only':    'status must be one of: CONFIRMED, PROCESSING, SHIPPED, DELIVERED, CANCELLED',
+        'any.required': 'status is required',
+      }),
+  }),
 };
 
 // ──────────────────────────────────────────────

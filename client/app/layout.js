@@ -1,47 +1,51 @@
 /**
- * app/layout.js — Root Layout
- *
- * In Next.js App Router, every page is wrapped by its nearest layout.
- * The root layout wraps every page in the entire app.
- *
- * This is where we:
- *  - Set global metadata (SEO)
- *  - Load global fonts
- *  - Include global CSS
- *  - Wrap with providers (React Query, Zustand) — added in Checkpoint 8
+ * app/layout.js — Root Layout with Global Providers
  */
 
-import { Inter } from 'next/font/google';
+'use client';
+
+import { useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Toaster } from 'react-hot-toast';
+import Navbar from '../components/Navbar';
+import Footer from '../components/Footer';
 import './globals.css';
 
-const inter = Inter({
-  subsets: ['latin'],
-  variable: '--font-inter',
-  display: 'swap',
-});
-
-export const metadata = {
-  title: {
-    default: 'ShopFlow — E-Commerce Management Platform',
-    template: '%s | ShopFlow',
-  },
-  description:
-    'ShopFlow is a modern e-commerce management platform with real-time inventory, order tracking, and an admin dashboard.',
-  keywords: ['ecommerce', 'shopping', 'inventory', 'orders'],
-  authors: [{ name: 'ShopFlow' }],
-  openGraph: {
-    title: 'ShopFlow — E-Commerce Management Platform',
-    description: 'Modern e-commerce management platform',
-    type: 'website',
-  },
-};
-
 export default function RootLayout({ children }) {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            staleTime: 60 * 1000, // 1 minute
+            refetchOnWindowFocus: false,
+            retry: 1,
+          },
+        },
+      })
+  );
+
   return (
-    <html lang="en" className={inter.variable}>
-      <body className="min-h-screen bg-gray-950 text-gray-100 antialiased">
-        {/* Providers (React Query, etc.) will wrap children here in Checkpoint 8 */}
-        {children}
+    <html lang="en">
+      <body className="bg-gray-950 text-gray-100 min-h-screen flex flex-col antialiased">
+        <QueryClientProvider client={queryClient}>
+          <Navbar />
+          <div className="flex-grow">{children}</div>
+          <Footer />
+          <Toaster
+            position="top-right"
+            toastOptions={{
+              duration: 3500,
+              style: {
+                background: '#111827',
+                color: '#f3f4f6',
+                border: '1px solid #374151',
+                borderRadius: '0.75rem',
+                fontSize: '0.875rem',
+              },
+            }}
+          />
+        </QueryClientProvider>
       </body>
     </html>
   );

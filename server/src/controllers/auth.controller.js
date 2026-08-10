@@ -165,4 +165,25 @@ async function me(req, res, next) {
   }
 }
 
-module.exports = { register, login, refreshToken, logout, me };
+// ──────────────────────────────────────────────
+// PATCH /api/auth/me — Requires authentication
+// ──────────────────────────────────────────────
+
+async function updateProfile(req, res, next) {
+  try {
+    const user = await authService.updateProfile({
+      userId: req.user.id,
+      name:   req.body.name,
+      email:  req.body.email,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: { user },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { register, login, refreshToken, logout, me, updateProfile };

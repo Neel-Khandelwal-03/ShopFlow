@@ -70,4 +70,7 @@ router.post('/logout', authController.logout);
 // Me: requires valid access token in Authorization header
 router.get('/me', authenticate, authController.me);
 
+// Update Profile: requires valid access token
+router.patch('/me', authenticate, validate('updateProfile'), authController.updateProfile);
+
 module.exports = router;

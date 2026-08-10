@@ -235,4 +235,49 @@ async function issueTokenPair(userId, role) {
   return { accessToken, refreshToken: rawRefreshToken };
 }
 
-module.exports = { register, login, refresh, logout };
+// ──────────────────────────────────────────────
+// updateProfile
+// ──────────────────────────────────────────────
+
+async function updateProfile({ userId, name, email }) {
+  if (email) {
+    const existing = await db.query(
+      'SELECT id FROM users WHERE LOWER(email) = LOWER($1) AND id != $2',
+      [email, userId]
+    );
+    if (existing.rows.length > 0) {
+      throw new AppError('An account with this email already exists', 409, 'EMAIL_TAKEN');
+    }
+  }
+
+  const fields = [];
+  const values = [];
+  let idx = 1;
+
+  if (name) {
+    fields.push(`name = $${idx++}`);
+    values.push(name);
+  }
+
+  if (email) {
+    fields.push(`email = $${idx++}`);
+    values.push(email.toLowerCase());
+  }
+
+  if (fields.length === 0) {
+    throw new AppError('At least one field (name or email) is required to update profile', 400, 'VALIDATION_ERROR');
+  }
+
+  values.push(userId);
+  const query = `
+    UPDATE users
+    SET ${fields.join(', ')}
+    WHERE id = $${idx}
+    RETURNING id, name, email, role, created_at
+  `;
+
+  const { rows: [user] } = await db.query(query, values);
+  return user;
+}
+
+module.exports = { register, login, refresh, logout, updateProfile };

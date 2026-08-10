@@ -53,8 +53,15 @@ const schemas = {
   login: Joi.object({
     email:    Joi.string().email().lowercase().trim().required(),
     password: Joi.string().required(),
-    // Note: we don't validate password complexity on login — just that it's present.
-    // Telling an attacker "wrong format" on login leaks information.
+  }),
+
+  updateProfile: Joi.object({
+    name:  Joi.string().trim().min(2).max(100).optional()
+             .messages({ 'string.min': 'Name must be at least 2 characters' }),
+    email: Joi.string().email().lowercase().trim().max(255).optional()
+             .messages({ 'string.email': 'Please provide a valid email address' }),
+  }).min(1).messages({
+    'object.min': 'At least one field (name or email) must be provided for update',
   }),
 
   // ── Product schemas (Checkpoint 4) ────────────────────────────────────────

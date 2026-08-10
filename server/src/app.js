@@ -127,8 +127,21 @@ if (process.env.NODE_ENV !== 'test') {
 app.use(globalRateLimiter);
 
 // ──────────────────────────────────────────────
-// API Routes
+// API Routes & Documentation
 // ──────────────────────────────────────────────
+
+const { swaggerUi, openapiSpecification } = require('./docs/swagger');
+
+// Raw OpenAPI JSON spec
+app.get('/api/docs.json', (req, res) => {
+  res.setHeader('Content-Type', 'application/json');
+  res.send(openapiSpecification);
+});
+
+// Interactive Swagger UI
+app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openapiSpecification, {
+  customSiteTitle: 'ShopFlow API Documentation',
+}));
 
 app.use('/api/health',     healthRouter);
 app.use('/api/auth',       authRouter);

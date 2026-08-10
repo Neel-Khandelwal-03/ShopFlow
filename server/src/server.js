@@ -32,7 +32,6 @@ const NODE_ENV = process.env.NODE_ENV || 'development';
 
 async function startServer() {
   // Test PostgreSQL connection before accepting traffic.
-  // Fail fast: if the DB is unreachable, there is no point starting.
   try {
     await db.testConnection();
   } catch (err) {
@@ -42,6 +41,12 @@ async function startServer() {
     });
     process.exit(1);
   }
+
+  // Initialize Redis and start BullMQ workers
+  const { initRedis } = require('./config/redis');
+  const { startWorkers } = require('./jobs/workerManager');
+  await initRedis();
+  startWorkers();
 
   const server = app.listen(PORT, () => {
     logger.info(`🚀 ShopFlow API server started`, {
@@ -65,16 +70,6 @@ serverPromise.then((s) => { server = s; });
 // Graceful shutdown
 // ──────────────────────────────────────────────
 
-/**
- * Graceful shutdown handler.
- * Called on SIGTERM (container stop) or SIGINT (Ctrl+C).
- *
- * What it does:
- *  - Stops accepting new connections
- *  - Waits for active connections to close
- *  - Closes DB pool and Redis connection
- *  - Exits with code 0 (success) or 1 (error)
- */
 const gracefulShutdown = (signal) => {
   logger.info(`Received ${signal}. Shutting down gracefully...`);
 
@@ -89,7 +84,9 @@ const gracefulShutdown = (signal) => {
         logger.error('Error closing PostgreSQL pool', { message: err.message });
       }
 
-      // Checkpoint 10: await redisClient.quit();
+      // Close BullMQ background workers cleanly
+      const { shutdownWorkers } = require('./jobs/workerManager');
+      await shutdownWorkers();
 
       logger.info('All connections closed. Process exiting.');
       process.exit(0);

@@ -254,6 +254,33 @@ async function placeOrder(userId) {
       })),
     };
   });
+
+  // ── Post-Commit Async Jobs ───────────────────────────────────────────────
+  // CRITICAL: Jobs are queued ONLY AFTER the database transaction has committed.
+  // If the transaction failed or rolled back above, execution never reaches here.
+  const { enqueueOrderConfirmationEmail, enqueuePostOrderProcessing } = require('../jobs/queues');
+
+  // Fetch customer email for notification
+  db.query('SELECT email FROM users WHERE id = $1', [userId]).then(({ rows: [u] }) => {
+    const customerEmail = u?.email || 'customer@example.com';
+
+    enqueueOrderConfirmationEmail({
+      orderId:       result.order.id,
+      userId,
+      customerEmail,
+      totalAmount:   result.order.totalAmount,
+      items:         result.items,
+    }).catch((err) => logger.warn('Failed to enqueue order confirmation job', { message: err.message }));
+
+    enqueuePostOrderProcessing({
+      orderId:     result.order.id,
+      userId,
+      totalAmount: result.order.totalAmount,
+      itemCount:   result.items.length,
+    }).catch((err) => logger.warn('Failed to enqueue post-order processing job', { message: err.message }));
+  }).catch((err) => logger.warn('Error fetching customer email for post-order job', { message: err.message }));
+
+  return result;
 }
 
 // ──────────────────────────────────────────────

@@ -153,7 +153,7 @@ async function adjustStock({ productId, delta, reason, adjustedBy, adjustmentTyp
 
     await cacheService.invalidateProductCache(productId);
 
-    return {
+    const result = {
       productId,
       productName: product.name,
       delta,
@@ -163,7 +163,22 @@ async function adjustStock({ productId, delta, reason, adjustedBy, adjustmentTyp
       reason,
       adjustmentType,
     };
+
+    return result;
   });
+
+  // Post-Commit Async Job: Check for low stock alert
+  if (result.availableAfter <= DEFAULT_LOW_STOCK_THRESHOLD) {
+    const { enqueueLowStockAlert } = require('../jobs/queues');
+    enqueueLowStockAlert({
+      productId:         result.productId,
+      productName:       result.productName,
+      availableQuantity: result.availableAfter,
+      threshold:         DEFAULT_LOW_STOCK_THRESHOLD,
+    }).catch((err) => logger.warn('Failed to enqueue low stock alert job', { message: err.message }));
+  }
+
+  return result;
 }
 
 // ──────────────────────────────────────────────

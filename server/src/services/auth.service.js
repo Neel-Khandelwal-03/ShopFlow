@@ -59,6 +59,12 @@ async function register({ name, email, password }) {
 
   logger.info('User registered', { userId: user.id }); // Never log email in prod — PII
 
+  // Enqueue async welcome email after DB transaction succeeds
+  const { enqueueWelcomeEmail } = require('../jobs/queues');
+  enqueueWelcomeEmail({ userId: user.id, email: user.email, name: user.name }).catch((err) => {
+    logger.warn('Failed to dispatch welcome email job', { message: err.message });
+  });
+
   return { user, accessToken, refreshToken };
 }
 

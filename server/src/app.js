@@ -29,6 +29,7 @@ const productsRouter   = require('./routes/product.routes');
 const inventoryRouter  = require('./routes/inventory.routes');
 const cartRouter       = require('./routes/cart.routes');
 const ordersRouter     = require('./routes/order.routes');
+const adminRouter      = require('./routes/admin.routes');
 
 const app = express();
 
@@ -109,9 +110,7 @@ app.use('/api/products',   productsRouter);
 app.use('/api/inventory',  inventoryRouter);
 app.use('/api/cart',       cartRouter);
 app.use('/api/orders',     ordersRouter);
-
-// Additional route groups — mounted in later checkpoints:
-// app.use('/api/admin',     adminRouter);      // Checkpoint 8
+app.use('/api/admin',      adminRouter);
 
 // ──────────────────────────────────────────────
 // Error handling (must be LAST)

@@ -289,28 +289,4 @@ npm test
 | `cache.test.js` | Redis cache-aside reads, TTLs, and cache invalidation | 4 |
 | `docs.test.js` | Swagger UI rendering and raw OpenAPI JSON specification | 2 |
 
----
-
-## 📋 Production-Readiness Checklist
-
-- [x] **ACID Transactions**: Multi-table PostgreSQL transactions with `SELECT FOR UPDATE` row locking.
-- [x] **Concurrency & Race Condition Immunity**: Verified through parallel `Promise.all` checkout tests.
-- [x] **Security Hardening**: Helmet security directives, strict CORS origin gate, rate limiters, 10kb body limit.
-- [x] **Data Privacy**: Automatic log redaction of passwords/tokens and production error stack trace masking.
-- [x] **Interactive OpenAPI Documentation**: Full Swagger UI at `/api/docs` with JWT Bearer test support.
-- [x] **Multi-Stage Containerization**: Non-root Alpine Docker containers with healthchecks and restart policies.
-- [x] **Complete Test Automation**: 149 integration & E2E tests passing cleanly across 13 test suites.
-
----
-
-## 🎓 SDE Interview Deep-Dive Q&A
-
-### Q1: How do you prevent overselling under high concurrency?
-> **Answer**: "We enforce pessimistic row-level locking using PostgreSQL `SELECT FOR UPDATE` inside a database transaction. When a checkout starts, we lock the specific product's inventory row before checking availability. Concurrent checkout requests attempt to acquire the same lock and are blocked. Once the active transaction evaluates stock, increments `reserved_quantity`, and commits, waiting transactions read the updated stock levels and safely fail with a `409 Conflict` if available stock is depleted."
-
-### Q2: Why use native `pg` driver instead of an ORM like Prisma or TypeORM?
-> **Answer**: "Using the native `pg` pool gives us direct, unabstracted control over PostgreSQL transaction boundaries (`BEGIN`, `COMMIT`, `ROLLBACK`), row locking primitives (`SELECT FOR UPDATE`), and index-optimized SQL aggregation queries. It eliminates ORM abstraction overhead and prevents hidden N+1 query patterns."
-
-### Q3: How do you maintain cache consistency with Redis?
-> **Answer**: "We implement a Cache-Aside pattern. Read queries first check Redis by key (`shopflow:product:<id>`). On a cache miss, the data is fetched from PostgreSQL and written to Redis with a TTL. On write operations (Create, Update, Delete, or Stock Adjustment), we immediately invalidate the relevant cache keys (`delPattern`), ensuring subsequent reads fetch fresh data from PostgreSQL."
 

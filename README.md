@@ -313,3 +313,4 @@ npm test
 
 ### Q3: How do you maintain cache consistency with Redis?
 > **Answer**: "We implement a Cache-Aside pattern. Read queries first check Redis by key (`shopflow:product:<id>`). On a cache miss, the data is fetched from PostgreSQL and written to Redis with a TTL. On write operations (Create, Update, Delete, or Stock Adjustment), we immediately invalidate the relevant cache keys (`delPattern`), ensuring subsequent reads fetch fresh data from PostgreSQL."
+

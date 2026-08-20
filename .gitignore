@@ -2,8 +2,10 @@
 # Dependencies
 # ===========================
 node_modules/
+jspm_packages/
 .pnp
 .pnp.js
+.pnp.*
 
 # ===========================
 # Environment Variables — NEVER commit these
@@ -14,14 +16,18 @@ node_modules/
 .env.test.local
 .env.production.local
 .env.production
+.env.*
+!.env.example
 
 # ===========================
-# Build outputs
+# Next.js / Build outputs
 # ===========================
 .next/
 out/
 dist/
 build/
+.nuxt/
+.output/
 
 # ===========================
 # Logs
@@ -34,16 +40,21 @@ yarn-error.log*
 lerna-debug.log*
 
 # ===========================
-# Testing
+# Testing / Coverage
 # ===========================
 coverage/
 .nyc_output/
+*.lcov
 
 # ===========================
-# OS & IDE
+# OS
 # ===========================
 .DS_Store
 Thumbs.db
+
+# ===========================
+# IDE
+# ===========================
 .vscode/
 .idea/
 *.suo
@@ -53,9 +64,33 @@ Thumbs.db
 *.sw?
 
 # ===========================
+# TypeScript / Package managers
+# ===========================
+*.tsbuildinfo
+.npm
+.eslintcache
+.stylelintcache
+.yarn-integrity
+.pnpm-store
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/sdks
+!.yarn/versions
+
+# ===========================
+# Caches
+# ===========================
+.cache/
+.parcel-cache/
+.temp/
+.turbo/
+.vite/
+
+# ===========================
 # Docker
 # ===========================
-# (docker-compose override files with local config)
 docker-compose.override.yml
 
 # ===========================
@@ -63,4 +98,19 @@ docker-compose.override.yml
 # ===========================
 *.pem
 *.cert
-.turbo/
+*.tgz
+
+# ===========================
+# Other frameworks/tools
+# ===========================
+bower_components/
+web_modules/
+.vuepress/dist
+.svelte-kit/
+.docusaurus/
+.serverless/
+.fusebox/
+.dynamodb/
+.firebase/
+.vscode-test
+.tern-port
